@@ -3,7 +3,7 @@
 // The snapshot comes from the main application (accounts with their balances, third parties, categories);
 // the transactions entered here wait in the storage (pending) until the main application writes them.
 
-export const VERSION = "0.77.0";  // shown in the settings: to check which version the phone runs
+export const VERSION = "0.79.0";  // shown in the settings: to check which version the phone runs
 
 export const EXPENSE = "EXPENSE", INCOME = "INCOME", TRANSFER = "TRANSFER";
 // Horizons of the balances (snapshot of format 2): up to today, up to the end of the month, everything.
@@ -251,6 +251,28 @@ export function accountsFor(snapshot, kind) {
 export function categoriesFor(snapshot, kind) {
   if (kind === TRANSFER) return (snapshot?.categories ?? []).slice().sort((a, b) => a.label.localeCompare(b.label));
   return (snapshot?.categories ?? []).filter((c) => c.kind === kind).sort((a, b) => a.label.localeCompare(b.label));
+}
+
+/** Text compared without case nor accents: “Électricité” → “electricite”. */
+export function folded(text) {
+  return String(text ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+}
+
+/**
+ * The third parties offered while a name is typed: those whose name holds the text (case and accents
+ * ignored), those starting with it first, then by name; at most `limit`. Nothing for an empty text, nor
+ * when the text is already exactly one name; for a single letter, only when it gives `limit` names or fewer.
+ */
+export function suggestThirdParties(snapshot, text, limit = 8) {
+  const wanted = folded(text);
+  if (!wanted) return [];
+  const parties = snapshot?.third_parties ?? [];
+  const found = parties.filter((p) => folded(p.name).includes(wanted));
+  if (found.length === 1 && folded(found[0].name) === wanted) return [];
+  if (wanted.length < 2 && found.length > limit) return [];
+  return found
+    .sort((a, b) => (folded(b.name).startsWith(wanted) - folded(a.name).startsWith(wanted)) || a.name.localeCompare(b.name))
+    .slice(0, limit);
 }
 
 /** The default category of a third party for an expense or an income (null if none). */

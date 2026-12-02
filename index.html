@@ -38,6 +38,15 @@
   .message.error { background: rgba(255,107,107,.16); color: var(--red); }
   .message.ok { background: rgba(111,207,122,.16); color: var(--green); }
   .as-of { color: var(--muted); font-size: 13px; margin: 4px 4px 10px; }
+  .with-suggestions { position: relative; }
+  .suggestions { display: none; position: absolute; left: 0; right: 0; z-index: 20; margin-top: -4px;
+                 background: #3a3a3a; border: 1px solid #555; border-radius: 8px; overflow: hidden;
+                 box-shadow: 0 6px 18px rgba(0, 0, 0, .45); }
+  .suggestions.open { display: block; }
+  .suggestion { display: block; width: 100%; text-align: left; padding: 11px 12px; background: none; border: 0;
+                border-bottom: 1px solid #4a4a4a; color: #fff; font-size: 16px; border-radius: 0; }
+  .suggestion:last-child { border-bottom: 0; }
+  .suggestion:active { background: #4d4d4d; }
   .horizon { margin: 2px 0 6px; }
   .horizon .hint { margin: 6px 4px 0; font-size: 12px; }
   .badge { color: var(--orange); }
@@ -98,7 +107,7 @@
 <div id="splash" aria-hidden="true"><div class="picture"><div class="name">Account Manager Light</div><div class="version" id="splash-version"></div></div></div>
 <div id="app"></div>
 <script type="module">
-  import { start } from "./app.js?v=0.77.0";  // the version in the address: a new one is always fetched
+  import { start } from "./app.js?v=0.79.0";  // the version in the address: a new one is always fetched
   start();
 </script>
 </body>

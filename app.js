@@ -1,6 +1,6 @@
 // Account Manager Light — the page: Supabase (sign in, storage), the three screens, the settings.
-import * as core from "./core.js?v=0.77.0";
-import { EXPENSE, INCOME, TRANSFER, t as text } from "./core.js?v=0.77.0";
+import * as core from "./core.js?v=0.79.0";
+import { EXPENSE, INCOME, TRANSFER, t as text } from "./core.js?v=0.79.0";
 
 const BUCKET = "account-manager";
 const store = {  // what the phone keeps between two visits
@@ -333,18 +333,48 @@ function entryScreen() {
     field(t("date"), h("input", { id: "date", type: "date", value: draft.date, required: true })),
     field(t("amount"), h("input", { id: "amount", inputmode: "decimal", autocomplete: "off", placeholder: "0,00",
                                     value: draft.amount ?? "" })),
-    kind === TRANSFER ? null : field(t("thirdParty"), h("input", {
-      id: "third_party", list: "parties", autocomplete: "off", placeholder: t("newThirdParty"), value: draft.third_party ?? "",
-      onchange: (e) => {  // its default category, as in the main application
-        const found = core.defaultCategory(snap, e.target.value, kind);
-        if (found != null) { draft.category_id = found; render(); }
-      },
-    })),
-    h("datalist", { id: "parties" }, (snap.third_parties ?? []).map((p) => h("option", { value: p.name }))),
+    kind === TRANSFER ? null : thirdPartyField(snap, kind, draft, field),
     field(t("category"), select("category_id", categories, draft.category_id, t("none"))),
     field(t("comment"), h("input", { id: "comment", autocomplete: "off", value: draft.comment ?? "" })),
     h("button", { type: "submit", class: "primary" }, t("save")));
   return form;
+}
+
+/**
+ * The third party, with its suggestions while it is typed (those whose name holds the text, case and accents
+ * ignored): a tap on one fills it in, with its default category, as in the main application. A new name is
+ * kept as typed (created by the main application at the import).
+ */
+function thirdPartyField(snap, kind, draft, field) {
+  const list = h("div", { class: "suggestions", role: "listbox" });
+  const choose = (name) => {
+    draft.third_party = name;
+    const found = core.defaultCategory(snap, name, kind);
+    if (found != null) draft.category_id = found;
+    render();
+  };
+  const show = (text) => {
+    const found = core.suggestThirdParties(snap, text);
+    list.replaceChildren(...found.map((p) => h("button", {
+      type: "button", class: "suggestion", role: "option",
+      // pointerdown: before the field loses the focus (and the list goes)
+      onpointerdown: (e) => { e.preventDefault(); choose(p.name); },
+      onclick: () => choose(p.name),
+    }, p.name)));
+    list.classList.toggle("open", found.length > 0);
+  };
+  const input = h("input", {
+    id: "third_party", autocomplete: "off", autocapitalize: "words", placeholder: t("newThirdParty"),
+    value: draft.third_party ?? "",
+    oninput: (e) => show(e.target.value),
+    onfocus: (e) => show(e.target.value),
+    onblur: () => setTimeout(() => list.classList.remove("open"), 150),
+    onchange: (e) => {  // typed in full: its default category too
+      const found = core.defaultCategory(snap, e.target.value, kind);
+      if (found != null) { draft.category_id = found; render(); }
+    },
+  });
+  return h("div", { class: "with-suggestions" }, field(t("thirdParty"), input), list);
 }
 
 async function submit() {
