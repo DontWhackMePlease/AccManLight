@@ -1,6 +1,6 @@
 // Account Manager Light — the page: Supabase (sign in, storage), the three screens, the settings.
-import * as core from "./core.js?v=0.79.0";
-import { EXPENSE, INCOME, TRANSFER, t as text } from "./core.js?v=0.79.0";
+import * as core from "./core.js?v=0.80.0";
+import { EXPENSE, INCOME, TRANSFER, t as text } from "./core.js?v=0.80.0";
 
 const BUCKET = "account-manager";
 const store = {  // what the phone keeps between two visits
@@ -347,11 +347,21 @@ function entryScreen() {
  */
 function thirdPartyField(snap, kind, draft, field) {
   const list = h("div", { class: "suggestions", role: "listbox" });
+  let input;
   const choose = (name) => {
+    // The name chosen goes into the field itself before it loses the focus: a phone keyboard still composing
+    // the word typed commits it on the blur, and that late input/change event would put the typed letters
+    // back into the draft. Then once those events are past, the draft is set again and the screen drawn.
+    input.value = name;
     draft.third_party = name;
-    const found = core.defaultCategory(snap, name, kind);
-    if (found != null) draft.category_id = found;
-    render();
+    input.blur();
+    list.classList.remove("open");
+    setTimeout(() => {
+      draft.third_party = name;
+      const found = core.defaultCategory(snap, name, kind);
+      if (found != null) draft.category_id = found;
+      render();
+    }, 0);
   };
   const show = (text) => {
     const found = core.suggestThirdParties(snap, text);
@@ -363,7 +373,7 @@ function thirdPartyField(snap, kind, draft, field) {
     }, p.name)));
     list.classList.toggle("open", found.length > 0);
   };
-  const input = h("input", {
+  input = h("input", {
     id: "third_party", autocomplete: "off", autocapitalize: "words", placeholder: t("newThirdParty"),
     value: draft.third_party ?? "",
     oninput: (e) => show(e.target.value),
@@ -382,8 +392,9 @@ async function submit() {
   const kind = state.kind;
   const accounts = core.accountsFor(state.snapshot, kind);
   const fields = {
-    date: d.date, amount: core.parseAmount(d.amount), comment: d.comment, third_party: d.third_party,
+    date: d.date, amount: core.parseAmount(d.amount), comment: d.comment,
     category_id: d.category_id ? Number(d.category_id) : null,
+    third_party: core.knownThirdParty(state.snapshot, d.third_party),  // “boulangerie” → “Boulangerie”
     account_id: Number(d.account_id ?? accounts[0]?.id), source_account_id: Number(d.source_account_id),
     dest_account_id: Number(d.dest_account_id),
   };

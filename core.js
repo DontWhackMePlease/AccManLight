@@ -3,7 +3,7 @@
 // The snapshot comes from the main application (accounts with their balances, third parties, categories);
 // the transactions entered here wait in the storage (pending) until the main application writes them.
 
-export const VERSION = "0.79.0";  // shown in the settings: to check which version the phone runs
+export const VERSION = "0.80.0";  // shown in the settings: to check which version the phone runs
 
 export const EXPENSE = "EXPENSE", INCOME = "INCOME", TRANSFER = "TRANSFER";
 // Horizons of the balances (snapshot of format 2): up to today, up to the end of the month, everything.
@@ -273,6 +273,18 @@ export function suggestThirdParties(snapshot, text, limit = 8) {
   return found
     .sort((a, b) => (folded(b.name).startsWith(wanted) - folded(a.name).startsWith(wanted)) || a.name.localeCompare(b.name))
     .slice(0, limit);
+}
+
+/**
+ * The name to record for a third party typed: that of a known one written the same way but for case and
+ * accents (“boulangerie” → “Boulangerie”), otherwise the text as typed (trimmed): a new third party.
+ */
+export function knownThirdParty(snapshot, text) {
+  const typed = String(text ?? "").trim();
+  if (!typed) return text ?? "";
+  const wanted = folded(typed);
+  const found = (snapshot?.third_parties ?? []).find((p) => folded(p.name) === wanted);
+  return found ? found.name : typed;
 }
 
 /** The default category of a third party for an expense or an income (null if none). */
