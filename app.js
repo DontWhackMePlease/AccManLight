@@ -1,6 +1,6 @@
 // Account Manager Light — the page: Supabase (sign in, storage), the three screens, the settings.
-import * as core from "./core.js?v=0.80.0";
-import { EXPENSE, INCOME, TRANSFER, t as text } from "./core.js?v=0.80.0";
+import * as core from "./core.js?v=0.81.0";
+import { EXPENSE, INCOME, TRANSFER, t as text } from "./core.js?v=0.81.0";
 
 const BUCKET = "account-manager";
 const store = {  // what the phone keeps between two visits
@@ -336,6 +336,7 @@ function entryScreen() {
     kind === TRANSFER ? null : thirdPartyField(snap, kind, draft, field),
     field(t("category"), select("category_id", categories, draft.category_id, t("none"))),
     field(t("comment"), h("input", { id: "comment", autocomplete: "off", value: draft.comment ?? "" })),
+    tagField(snap, draft, field),
     h("button", { type: "submit", class: "primary" }, t("save")));
   return form;
 }
@@ -387,6 +388,40 @@ function thirdPartyField(snap, kind, draft, field) {
   return h("div", { class: "with-suggestions" }, field(t("thirdParty"), input), list);
 }
 
+/**
+ * The tag: one already used (in the main application, or on a transaction entered here and still waiting),
+ * offered while it is typed (those holding the text; all of them, the list being short, on an empty field),
+ * or a new one, kept as typed: the main application adds it to its list when it writes the transaction.
+ */
+function tagField(snap, draft, field) {
+  const list = h("div", { class: "suggestions", role: "listbox" });
+  const pending = () => [...state.waiting, ...state.outbox];
+  let input;
+  const choose = (tag) => {  // as for the third party: the field first, then the draft once the keyboard is done
+    input.value = tag;
+    draft.tag = tag;
+    input.blur();
+    list.classList.remove("open");
+    setTimeout(() => { draft.tag = tag; render(); }, 0);
+  };
+  const show = (text) => {
+    const found = core.suggestTags(snap, text, pending());
+    list.replaceChildren(...found.map((tag) => h("button", {
+      type: "button", class: "suggestion", role: "option",
+      onpointerdown: (e) => { e.preventDefault(); choose(tag); },
+      onclick: () => choose(tag),
+    }, tag)));
+    list.classList.toggle("open", found.length > 0);
+  };
+  input = h("input", {
+    id: "tag", autocomplete: "off", maxlength: 40, placeholder: t("newTag"), value: draft.tag ?? "",
+    oninput: (e) => show(e.target.value),
+    onfocus: (e) => show(e.target.value),
+    onblur: () => setTimeout(() => list.classList.remove("open"), 150),
+  });
+  return h("div", { class: "with-suggestions" }, field(t("tag"), input), list);
+}
+
 async function submit() {
   const d = state.draft;
   const kind = state.kind;
@@ -395,6 +430,7 @@ async function submit() {
     date: d.date, amount: core.parseAmount(d.amount), comment: d.comment,
     category_id: d.category_id ? Number(d.category_id) : null,
     third_party: core.knownThirdParty(state.snapshot, d.third_party),  // “boulangerie” → “Boulangerie”
+    tag: core.knownTag(state.snapshot, d.tag, [...state.waiting, ...state.outbox]),  // “vacances” → “Vacances”
     account_id: Number(d.account_id ?? accounts[0]?.id), source_account_id: Number(d.source_account_id),
     dest_account_id: Number(d.dest_account_id),
   };

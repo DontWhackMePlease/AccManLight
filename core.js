@@ -3,7 +3,7 @@
 // The snapshot comes from the main application (accounts with their balances, third parties, categories);
 // the transactions entered here wait in the storage (pending) until the main application writes them.
 
-export const VERSION = "0.80.0";  // shown in the settings: to check which version the phone runs
+export const VERSION = "0.81.0";  // shown in the settings: to check which version the phone runs
 
 export const EXPENSE = "EXPENSE", INCOME = "INCOME", TRANSFER = "TRANSFER";
 // Horizons of the balances (snapshot of format 2): up to today, up to the end of the month, everything.
@@ -18,6 +18,7 @@ export const TEXTS = {
     expense: "Expense", income: "Income", transfer: "Transfer",
     account: "Account", from: "From", to: "To", date: "Date", amount: "Amount", thirdParty: "Third party",
     category: "Category", comment: "Comment", save: "Save", none: "(none)", newThirdParty: "New name = new third party",
+    tag: "Tag", newTag: "New tag = added to the list", errTag: "A tag has 40 characters at most.",
     asOf: "Balances of {date}", withWaiting: "with {count} transaction(s) waiting", total: "Total",
     today: "Today", month_end: "End of month", forecast: "All planned",
     horizonToday: "Up to today", horizonMonth: "Up to {date}, the end of the month",
@@ -45,6 +46,7 @@ export const TEXTS = {
     account: "Compte", from: "Depuis", to: "Vers", date: "Date", amount: "Montant", thirdParty: "Tiers",
     category: "Catégorie", comment: "Commentaire", save: "Enregistrer", none: "(aucune)",
     newThirdParty: "Nouveau nom = nouveau tiers",
+    tag: "Tag", newTag: "Nouveau tag = ajouté à la liste", errTag: "Un tag fait 40 caractères au plus.",
     asOf: "Soldes du {date}", withWaiting: "avec {count} transaction(s) en attente", total: "Total",
     today: "Aujourd'hui", month_end: "Fin de mois", forecast: "Tout prévu",
     horizonToday: "Jusqu'à aujourd'hui", horizonMonth: "Jusqu'au {date}, fin du mois",
@@ -287,6 +289,46 @@ export function knownThirdParty(snapshot, text) {
   return found ? found.name : typed;
 }
 
+/** A tag typed, tidied: spaces at the ends removed, several in a row made one. */
+export function tidyTag(text) {
+  return String(text ?? "").trim().replace(/\s+/g, " ");
+}
+
+/**
+ * The tags known here: those of the main application (its snapshot) and those of the transactions entered
+ * here and not written yet (a new tag is offered again before the main application has it); one per name
+ * (case and accents ignored), by name.
+ */
+export function knownTags(snapshot, pending = []) {
+  const seen = new Map();
+  for (const tag of [...(snapshot?.tags ?? []), ...pending.map((tx) => tidyTag(tx?.tag))]) {
+    if (tag && !seen.has(folded(tag))) seen.set(folded(tag), tag);
+  }
+  return [...seen.values()].sort((a, b) => a.localeCompare(b));
+}
+
+/**
+ * The tags offered while a tag is typed: those holding the text (case and accents ignored), those starting
+ * with it first; at most `limit`. An empty text: the first ones (the list is short); nothing when the text
+ * is already exactly one tag.
+ */
+export function suggestTags(snapshot, text, pending = [], limit = 8) {
+  const tags = knownTags(snapshot, pending);
+  const wanted = folded(text);
+  if (!wanted) return tags.slice(0, limit);
+  const found = tags.filter((tag) => folded(tag).includes(wanted));
+  if (found.length === 1 && folded(found[0]) === wanted) return [];
+  return found.sort((a, b) => (folded(b).startsWith(wanted) - folded(a).startsWith(wanted)) || a.localeCompare(b))
+    .slice(0, limit);
+}
+
+/** The tag to record: a known one written the same way but for case and accents, otherwise the text tidied. */
+export function knownTag(snapshot, text, pending = []) {
+  const typed = tidyTag(text);
+  if (!typed) return "";
+  return knownTags(snapshot, pending).find((tag) => folded(tag) === folded(typed)) ?? typed;
+}
+
 /** The default category of a third party for an expense or an income (null if none). */
 export function defaultCategory(snapshot, thirdPartyName, kind) {
   const name = String(thirdPartyName ?? "").trim().toLowerCase();
@@ -312,6 +354,7 @@ export function check(snapshot, tx) {
     if (!a.open) return ["errClosed", { name: a.name }];
     if (a.opened_on && tx.date < a.opened_on) return ["errOpened", { name: a.name, date: a.opened_on }];
   }
+  if ((tx.tag ?? "").length > 40) return ["errTag", {}];
   if (tx.category_id != null && tx.kind !== TRANSFER) {
     const category = (snapshot?.categories ?? []).find((c) => c.id === tx.category_id);
     if (!category || category.kind !== tx.kind) return ["errCategory", {}];
@@ -325,6 +368,7 @@ export function transactionFile(kind, fields) {
     id: fields.id ?? newId(), format: 1, created_at: new Date().toISOString(), kind,
     date: fields.date, amount: fields.amount, comment: (fields.comment ?? "").trim(),
     source_account_id: null, dest_account_id: null, third_party: null, category_id: fields.category_id ?? null,
+    tag: tidyTag(fields.tag),  // "": none; a new one joins the list of the main application
   };
   if (kind === EXPENSE) tx.source_account_id = fields.account_id;
   else if (kind === INCOME) tx.dest_account_id = fields.account_id;
