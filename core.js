@@ -3,7 +3,7 @@
 // The snapshot comes from the main application (accounts with their balances, third parties, categories);
 // the transactions entered here wait in the storage (pending) until the main application writes them.
 
-export const VERSION = "0.81.0";  // shown in the settings: to check which version the phone runs
+export const VERSION = "0.81.1";  // shown in the settings: to check which version the phone runs
 
 export const EXPENSE = "EXPENSE", INCOME = "INCOME", TRANSFER = "TRANSFER";
 // Horizons of the balances (snapshot of format 2): up to today, up to the end of the month, everything.

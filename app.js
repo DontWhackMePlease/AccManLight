@@ -1,6 +1,6 @@
 // Account Manager Light — the page: Supabase (sign in, storage), the three screens, the settings.
-import * as core from "./core.js?v=0.81.0";
-import { EXPENSE, INCOME, TRANSFER, t as text } from "./core.js?v=0.81.0";
+import * as core from "./core.js?v=0.81.1";
+import { EXPENSE, INCOME, TRANSFER, t as text } from "./core.js?v=0.81.1";
 
 const BUCKET = "account-manager";
 const store = {  // what the phone keeps between two visits
@@ -231,13 +231,22 @@ function toggleGroup(institution) {
   render();
 }
 
+/** Sums by currency, each in red when negative (as the balances of the accounts), separated by “ · ”. */
+function sums(totals) {
+  const parts = [];
+  for (const [currency, cents] of totals) {
+    if (parts.length) parts.push(" · ");
+    parts.push(h("span", { class: cents < 0 ? "negative" : null }, money(cents, currency)));
+  }
+  return parts;
+}
+
 function groupHeader(group, balances, isFolded) {
   const totals = core.groupTotals(group, balances);
   return h("h2", { class: "group-head", role: "button", "aria-expanded": String(!isFolded),
                    onclick: () => toggleGroup(group.institution) },
     h("span", {}, h("span", { class: "chevron" }, isFolded ? "▸" : "▾"), group.institution || "—"),
-    isFolded ? h("span", { class: "group-total" },
-      [...totals].map(([currency, cents]) => money(cents, currency)).join(" · ")) : null);
+    isFolded ? h("span", { class: "group-total" }, ...sums(totals)) : null);
 }
 
 function toggle(accountId) {
@@ -303,7 +312,7 @@ function balancesScreen() {
           b.balance !== b.consolidated ? h("span", { class: "own" }, money(b.balance, account.currency)) : null);
       }))),
     h("div", { class: "row total" }, h("span", { class: "name" }, t("total")),
-      h("span", { class: "amount" }, [...totals].map(([currency, cents]) => money(cents, currency)).join(" · "))));
+      h("span", { class: "amount" }, ...sums(totals))));
 }
 
 function select(id, options, chosen, placeholder) {
